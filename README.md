@@ -19,7 +19,7 @@ This frontend application integrates seamlessly with a custom **.NET 9 Web API**
 - **Simulated Payment Checkout:** End-to-end booking confirmation flow with simulated payment processing and transaction tracking.
 - **Appointment Management & Cancellation:** Dedicated `My Appointments` dashboard allowing patients to review visit details and cancel upcoming appointments via confirmation modals with immediate UI state updates (`Cancelled` / `Refunded`).
 - **Admin Schedule Management:** Protected workspace for administrators to manage active doctors and generate availability time slots.
-- **Cloud Cold-Start Mitigation:** Dispatches a silent background health-check (`GET /`) from the landing page to pre-warm the Azure free-tier server, combined with a conditional 3-second delayed UI notice during authentication.
+- **Cloud Cold-Start Mitigation:** Dispatches a silent background health-check (`GET /`) on the visitor's first interaction with the landing page (or after 15 s) to pre-warm the Azure free-tier server without delaying page load, combined with a conditional 3-second delayed UI notice during authentication.
 
 ### 🔮 Upcoming Roadmap (v2.0)
 - **Stripe Sandbox Integration:** Replace simulated payments with Stripe Checkout and webhook verification.
@@ -77,26 +77,52 @@ src/app/
 
 ### Prerequisites
 - **Node.js:** v20.x or v22.x (LTS recommended)
-- **Angular CLI:** v18.x or higher (`npm install -g @angular/cli`)
+- **Angular CLI:** v19.x (`npm install -g @angular/cli`)
 
 ### Installation & Run
 1. **Navigate to the client folder:**
    ```bash
    cd AppointmentClient
-Install dependencies:
+   ```
+2. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+3. **Configure the API environment (optional):** check that `src/environments/environment.development.ts` points to your local .NET API (e.g. `https://localhost:7108/api`) or to the live Azure backend.
+4. **Start the development server:**
+   ```bash
+   ng serve
+   ```
+5. **Open in the browser:** go to `http://localhost:4200/`.
 
-Bash
-npm install
-Configure API environment (optional):
-Verify src/environments/environment.ts points either to your local .NET API (https://localhost:7108/api) or the live Azure backend.
+---
 
-Start the Angular development server:
+## 🧪 Testing
 
-Bash
-ng serve
-Open in browser:
-Navigate to http://localhost:4200/.
+Unit tests are written with **Jasmine** and run on **Karma** (ChromeHeadless). They never call the real API: every HTTP request is intercepted with Angular's `HttpTestingController`, so the suite runs offline and does not depend on the Azure cold start.
 
-Running Unit Tests
-Bash
-ng test
+### Running the tests
+```bash
+# Single run (same command as CI)
+npx ng test --watch=false --browsers=ChromeHeadless
+
+# With coverage report (written to ./coverage)
+npx ng test --watch=false --browsers=ChromeHeadless --code-coverage
+```
+
+The **Frontend Angular Tests** GitHub Actions workflow (`.github/workflows/angular-tests.yml`) runs the suite on every push and pull request to `main`.
+
+### What is covered (63 tests)
+
+| Area | Spec file | What is verified |
+|---|---|---|
+| **Route guards** | `core/guards/auth.guard.spec.ts`, `role.guard.spec.ts` | Users without a session are sent to `/auth`; a Patient cannot open `/admin` (redirected to `/patient`); Doctor/Admin cannot open `/patient` (redirected to `/admin`); missing or unknown roles go to `/auth`. |
+| **JWT interceptor** | `core/interceptors/jwt.interceptor.spec.ts` | Adds `Authorization: Bearer <token>` only when a session exists, reads the token on every request (login/logout apply immediately) and keeps body, method and other headers intact. |
+| **AuthService** | `core/services/auth.service.spec.ts` | Login stores the session and exposes role signals; register does not create a session; logout clears storage and signals. |
+| **DoctorService / AppointmentService** | `core/services/*.service.spec.ts` | Correct URLs and HTTP methods for every call, including the endpoint switch in `getAvailableTimeSlots` (with or without doctor) and the optional `date` parameter. |
+| **Login & register form** | `features/auth/auth-form/auth-form.component.spec.ts` | Invalid forms send nothing; redirect by role after login; 400/401 show the server message and 500 a generic one; the Azure cold-start notice appears after exactly 3 s only while the request is pending; name is required in register mode; successful registration returns to login; Demo Patient Access. |
+| **My Appointments** | `features/my-appointments/my-appointments.component.spec.ts` | Loading and error states; cancellation updates status to `Cancelled` / `Refunded`; failed cancellations keep the appointment unchanged and show the server message; the modal cannot be closed while a cancellation is in flight; status badge colours. |
+| **Navbar** | `features/navbar/navbar.component.spec.ts` | Session state, mobile menu toggle, and logout (clears the session, closes the menu and navigates to `/auth`). |
+| **App shell & pages** | `app.component.spec.ts`, landing, patient and admin specs | Components render with their providers (header and main landmarks). |
+
+Current coverage: **~80% of lines** and **~68% of branches**. The patient booking and simulated payment flow is the main area still without real tests, since the payment is a simulation.
