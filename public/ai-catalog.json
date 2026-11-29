@@ -1,18 +1,42 @@
 {
-  "schema_version": "1.0",
   "name": "YourMed",
   "description": "Digital healthcare and medical appointment scheduling platform.",
   "url": "https://yourmed-phi.vercel.app",
-  "resources": [
+  "entries": [
     {
-      "name": "Home",
+      "identifier": "urn:air:yourmed-phi.vercel.app:site:home",
+      "displayName": "YourMed Home",
+      "type": "text/html",
       "url": "https://yourmed-phi.vercel.app/",
-      "description": "Main landing page and overview of medical specialties."
+      "description": "Main landing page with an overview of medical specialties and health guides.",
+      "tags": ["healthcare", "appointments", "doctors"],
+      "representativeQueries": [
+        "book a medical appointment online",
+        "find a doctor by specialty"
+      ]
     },
     {
-      "name": "Authentication",
+      "identifier": "urn:air:yourmed-phi.vercel.app:site:auth",
+      "displayName": "YourMed Sign In and Registration",
+      "type": "text/html",
       "url": "https://yourmed-phi.vercel.app/auth",
-      "description": "Patient and administrator login and registration portal."
+      "description": "Patient and administrator login and registration portal.",
+      "tags": ["login", "registration"],
+      "representativeQueries": [
+        "sign in to YourMed",
+        "create a patient account"
+      ]
+    },
+    {
+      "identifier": "urn:air:yourmed-phi.vercel.app:docs:llms",
+      "displayName": "YourMed llms.txt",
+      "type": "text/markdown",
+      "url": "https://yourmed-phi.vercel.app/llms.txt",
+      "description": "Markdown summary of the site for language models.",
+      "representativeQueries": [
+        "what is YourMed",
+        "which pages does YourMed offer"
+      ]
     }
   ]
 }

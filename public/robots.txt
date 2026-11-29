@@ -1,2 +1,3 @@
 User-agent: *
 Allow: /
+Agentmap: https://yourmed-phi.vercel.app/.well-known/ard.json

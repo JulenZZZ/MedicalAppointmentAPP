@@ -26,7 +26,7 @@
                 "input": "public"
               },
               {
-                "glob": "ai-catalog.json",
+                "glob": "{ard,ai-catalog}.json",
                 "input": "public",
                 "output": ".well-known"
               }
@@ -95,7 +95,7 @@
                 "input": "public"
               },
               {
-                "glob": "ai-catalog.json",
+                "glob": "{ard,ai-catalog}.json",
                 "input": "public",
                 "output": ".well-known"
               }

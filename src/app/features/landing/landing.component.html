@@ -5,7 +5,9 @@
     <div class="relative h-[460px] md:h-[520px] max-w-[1440px] mx-auto">
       <!-- Imagen de fondo -->
       <img
-        [src]="heroSlides[activeSlide()].image"
+        sizes="100vw"
+        [srcset]="srcset(heroSlides[activeSlide()].image, [640, 960, 1400])"
+        [src]="heroSlides[activeSlide()].image + '&w=1400'"
         [alt]="heroSlides[activeSlide()].alt"
         width="1400"
         height="520"
@@ -49,14 +51,18 @@
           </svg>
         </button>
 
-        <div class="flex items-center gap-1.5 bg-white/80 backdrop-blur-sm px-3 py-1.5 rounded-full">
+        <div class="flex items-center bg-white/80 backdrop-blur-sm px-1 rounded-full">
           @for (slide of heroSlides; track $index) {
             <button
               type="button"
               (click)="activeSlide.set($index)"
               [attr.aria-label]="'Go to slide ' + ($index + 1)"
-              class="h-2 rounded-full transition-all"
-              [ngClass]="activeSlide() === $index ? 'w-7 bg-[#007A3D]' : 'w-2 bg-slate-400'">
+              [attr.aria-current]="activeSlide() === $index ? 'true' : null"
+              class="min-w-6 h-6 px-1 flex items-center justify-center rounded-full">
+              <!-- El punto visible es pequeño; el botón mantiene un área táctil de 24px -->
+              <span
+                class="block h-2 rounded-full transition-all"
+                [ngClass]="activeSlide() === $index ? 'w-7 bg-[#007A3D]' : 'w-2 bg-slate-400'"></span>
             </button>
           }
         </div>
@@ -138,7 +144,10 @@
           class="group flex flex-col bg-white rounded-2xl overflow-hidden border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
           <div class="h-44 overflow-hidden bg-slate-100">
             <img
-              [src]="item.image"
+              sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
+              [srcset]="srcset(item.image, [400, 600])"
+              [src]="item.image + '&w=600'"
+              decoding="async"
               [alt]="item.title"
               width="400"
               height="176"
@@ -267,7 +276,10 @@
         <article class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col">
           <div class="h-48 overflow-hidden bg-slate-100">
             <img
-              [src]="article.image"
+              sizes="(min-width: 768px) 33vw, 100vw"
+              [srcset]="srcset(article.image, [400, 600])"
+              [src]="article.image + '&w=600'"
+              decoding="async"
               [alt]="article.title"
               width="400"
               height="192"

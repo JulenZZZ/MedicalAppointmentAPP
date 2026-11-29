@@ -3,12 +3,12 @@ import { AuthFormComponent } from './features/auth/auth-form/auth-form.component
 import { authGuard } from './core/guards/auth.guard';
 import { roleGuard } from './core/guards/role.guard';
 import { MyAppointmentsComponent } from './features/my-appointments/my-appointments.component';
+import { LandingComponent } from './features/landing/landing.component';
 
 export const routes: Routes = [
   { 
     path: '', 
-    loadComponent: () => import('./features/landing/landing.component')
-      .then(m => m.LandingComponent)
+    component: LandingComponent // carga eager: evita un salto de red antes de pintar el LCP
   },
   { 
     path: 'auth', 

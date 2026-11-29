@@ -7,6 +7,13 @@
   <meta name="description" content="Book in-person and virtual medical consultations with verified specialists anytime on YourMed." />
   <base href="/">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="ard" href="/.well-known/ard.json">
+  <link rel="preconnect" href="https://images.unsplash.com">
+  <link rel="dns-prefetch" href="https://app-yourmed-api-cjfwcjgzeqbrfge7.polandcentral-01.azurewebsites.net">
+  <!-- Imagen LCP de la landing: descubrible desde el HTML sin esperar al JS -->
+  <link rel="preload" as="image" fetchpriority="high"
+        imagesrcset="https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&amp;fit=crop&amp;q=70&amp;w=640 640w, https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&amp;fit=crop&amp;q=70&amp;w=960 960w, https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&amp;fit=crop&amp;q=70&amp;w=1400 1400w"
+        imagesizes="100vw">
 </head>
 <body>
   <app-root></app-root>

@@ -1,6 +1,6 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import {catchError, EMPTY, Observable, tap } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { AuthResponse, LoginRequest, RegisterRequest, UserSession } from '../models/auth.model';
 import { environment } from '../../../environments/environment';
 
@@ -41,9 +41,8 @@ export class AuthService {
   wakeUpServer(): void {
   const rootUrl = environment.apiUrl.replace(/\/api\/?$/, '');
 
-  this.http.get(rootUrl, { responseType: 'text' })
-    .pipe(catchError(() => EMPTY)) // Silencia cualquier error de red o timeout
-    .subscribe();
+  // no-cors: solo queremos despertar la API, no leer la respuesta; evita errores de CORS en consola
+  fetch(rootUrl, { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
 }
 
   private handleAuthSuccess(response: AuthResponse): void {
