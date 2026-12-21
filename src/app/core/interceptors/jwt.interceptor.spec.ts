@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Router } from '@angular/router';
 import { jwtInterceptor } from './jwt.interceptor';
 import { AuthService } from '../services/auth.service';
 
@@ -8,14 +9,19 @@ describe('jwtInterceptor', () => {
   let http: HttpClient;
   let httpMock: HttpTestingController;
   let token: string | null;
+  let expireSession: jasmine.Spy;
+  let router: jasmine.SpyObj<Router>;
 
   beforeEach(() => {
     token = null;
+    expireSession = jasmine.createSpy('expireSession').and.callFake(() => (token = null));
+    router = jasmine.createSpyObj<Router>('Router', ['navigate']);
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([jwtInterceptor])),
         provideHttpClientTesting(),
-        { provide: AuthService, useValue: { getToken: () => token } }
+        { provide: AuthService, useValue: { getToken: () => token, expireSession } },
+        { provide: Router, useValue: router }
       ]
     });
     http = TestBed.inject(HttpClient);
@@ -73,5 +79,62 @@ describe('jwtInterceptor', () => {
     expect(req.request.headers.get('X-Custom')).toBe('yes');
     expect(req.request.headers.get('Authorization')).toBe('Bearer jwt-test-token');
     req.flush({});
+  });
+
+  describe('when the API rejects the token (401)', () => {
+    it('should expire the session, go to /auth and still pass the error to the caller', () => {
+      token = 'expired-token';
+      let status: number | undefined;
+
+      http.get('/api/appointments/my-appointments').subscribe({ error: err => (status = err.status) });
+      httpMock.expectOne('/api/appointments/my-appointments').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+      expect(expireSession).toHaveBeenCalledTimes(1);
+      expect(router.navigate).toHaveBeenCalledOnceWith(['/auth']);
+      expect(status).toBe(401);
+    });
+
+    it('should expire the session only once when several requests fail together', () => {
+      token = 'expired-token';
+
+      http.get('/api/doctors').subscribe({ error: () => {} });
+      http.get('/api/doctors/available').subscribe({ error: () => {} });
+      httpMock.expectOne('/api/doctors').flush(null, { status: 401, statusText: 'Unauthorized' });
+      httpMock.expectOne('/api/doctors/available').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+      expect(expireSession).toHaveBeenCalledTimes(1);
+      expect(router.navigate).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not touch a newer session if the user signed in again meanwhile', () => {
+      token = 'old-token';
+
+      http.get('/api/doctors').subscribe({ error: () => {} });
+      token = 'new-token';
+      httpMock.expectOne('/api/doctors').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+      expect(expireSession).not.toHaveBeenCalled();
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  it('should not expire anything on a 401 from a request without session (e.g. wrong login)', () => {
+    http.post('/api/auth/login', {}).subscribe({ error: () => {} });
+    httpMock.expectOne('/api/auth/login').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(expireSession).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('should not expire the session on other errors such as 403 or 500', () => {
+    token = 'jwt-test-token';
+
+    http.get('/api/admin-only').subscribe({ error: () => {} });
+    http.get('/api/broken').subscribe({ error: () => {} });
+    httpMock.expectOne('/api/admin-only').flush(null, { status: 403, statusText: 'Forbidden' });
+    httpMock.expectOne('/api/broken').flush(null, { status: 500, statusText: 'Server Error' });
+
+    expect(expireSession).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 });

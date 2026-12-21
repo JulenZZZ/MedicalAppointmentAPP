@@ -7,7 +7,11 @@ export const authGuard: CanActivateFn = (route, state) => {
   const router = inject(Router);
 
   if (authService.isAuthenticated()) {
-    return true;
+    if (!authService.hasExpiredToken()) {
+      return true;
+    }
+    // El token caducó mientras la pestaña seguía abierta
+    authService.expireSession();
   }
 
   router.navigate(['/auth']);

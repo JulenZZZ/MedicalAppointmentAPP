@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Router, provideRouter } from '@angular/router';
 import { AuthFormComponent } from './auth-form.component';
 import { environment } from '../../../../environments/environment';
+import { AuthService } from '../../../core/services/auth.service';
 
 describe('AuthFormComponent', () => {
   let component: AuthFormComponent;
@@ -195,6 +196,30 @@ describe('AuthFormComponent', () => {
       expect(component.authForm.value.password).toBe('');
       expect(component.authForm.value.email).toBe('jane@yourmed.com');
       expect(router.navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('session expired notice', () => {
+    const noticeText = () =>
+      (fixture.nativeElement as HTMLElement).textContent?.includes('Your session has expired') ?? false;
+
+    it('should show the notice when the user arrives after the session expired', () => {
+      TestBed.inject(AuthService).expireSession();
+      fixture.detectChanges();
+
+      expect(noticeText()).toBeTrue();
+    });
+
+    it('should not show the notice on a normal visit', () => {
+      expect(noticeText()).toBeFalse();
+    });
+
+    it('should hide the notice while an error message is shown', () => {
+      TestBed.inject(AuthService).expireSession();
+      component.errorMessage.set('Invalid credentials');
+      fixture.detectChanges();
+
+      expect(noticeText()).toBeFalse();
     });
   });
 });

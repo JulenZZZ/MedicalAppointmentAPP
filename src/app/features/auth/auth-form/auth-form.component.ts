@@ -25,6 +25,9 @@ export class AuthFormComponent implements OnDestroy {
   showPassword = signal<boolean>(false);
   showWakeUpNotice = signal<boolean>(false);
 
+  // Aviso cuando se llega aquí porque la sesión caducó
+  readonly sessionExpired = this.authService.sessionExpiredNotice;
+
   private wakeUpTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Formulario Reactivo

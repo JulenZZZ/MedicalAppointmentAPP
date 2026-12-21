@@ -81,4 +81,77 @@ describe('AuthService', () => {
     expect(freshService.userRole()).toBeNull();
     expect(localStorage.getItem('user_session')).toBeNull();
   });
+
+  describe('session expiry', () => {
+    const jwtWithExp = (expSeconds: number) =>
+      'header.' + btoa(JSON.stringify({ exp: expSeconds })).replace(/=+$/, '') + '.signature';
+    const nowSeconds = () => Math.floor(Date.now() / 1000);
+    const storeSession = (token: string) =>
+      localStorage.setItem('user_session', JSON.stringify({ userId: 1, email: 'p@yourmed.com', role: 'Patient', token }));
+    const freshService = () => TestBed.runInInjectionContext(() => new AuthService());
+
+    it('should detect expired and valid tokens from the exp claim', () => {
+      expect(AuthService.isTokenExpired(jwtWithExp(nowSeconds() - 60))).toBeTrue();
+      expect(AuthService.isTokenExpired(jwtWithExp(nowSeconds() + 3600))).toBeFalse();
+    });
+
+    it('should not treat tokens without a readable exp as expired (the API decides)', () => {
+      expect(AuthService.isTokenExpired('not-a-jwt')).toBeFalse();
+      expect(AuthService.isTokenExpired('a.%%%.c')).toBeFalse();
+      expect(AuthService.isTokenExpired('header.' + btoa('{}') + '.sig')).toBeFalse();
+    });
+
+    it('should not restore a stored session whose token has expired, and show the notice', () => {
+      storeSession(jwtWithExp(nowSeconds() - 60));
+
+      const service = freshService();
+
+      expect(service.isAuthenticated()).toBeFalse();
+      expect(service.sessionExpiredNotice()).toBeTrue();
+      expect(localStorage.getItem('user_session')).toBeNull();
+    });
+
+    it('should restore a stored session whose token is still valid', () => {
+      storeSession(jwtWithExp(nowSeconds() + 3600));
+
+      const service = freshService();
+
+      expect(service.isAuthenticated()).toBeTrue();
+      expect(service.hasExpiredToken()).toBeFalse();
+      expect(service.sessionExpiredNotice()).toBeFalse();
+    });
+
+    it('should report an expired token for an open session', () => {
+      storeSession(jwtWithExp(nowSeconds() + 3600));
+      const service = freshService();
+      const twoHoursLater = (nowSeconds() + 7200) * 1000;
+      spyOn(Date, 'now').and.returnValue(twoHoursLater);
+
+      expect(service.hasExpiredToken()).toBeTrue();
+    });
+
+    it('should clear the session and raise the notice on expireSession()', () => {
+      storeSession(jwtWithExp(nowSeconds() + 3600));
+      const service = freshService();
+
+      service.expireSession();
+
+      expect(service.isAuthenticated()).toBeFalse();
+      expect(service.sessionExpiredNotice()).toBeTrue();
+      expect(localStorage.getItem('user_session')).toBeNull();
+
+      service.dismissSessionExpiredNotice();
+      expect(service.sessionExpiredNotice()).toBeFalse();
+    });
+
+    it('should hide the notice after signing in again', () => {
+      service.expireSession();
+      expect(service.sessionExpiredNotice()).toBeTrue();
+
+      service.login({ email: 'patient@yourmed.com', password: 'Password123!' }).subscribe();
+      httpMock.expectOne(`${apiUrl}/login`).flush({ userId: 10, email: 'patient@yourmed.com', role: 'Patient', token: 'jwt' });
+
+      expect(service.sessionExpiredNotice()).toBeFalse();
+    });
+  });
 });
