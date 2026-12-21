@@ -1,8 +1,8 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Doctor } from '../models/doctor.model';
+import { CreateDoctorRequest, Doctor } from '../models/doctor.model';
 import { Observable } from 'rxjs/internal/Observable';
-import { TimeSlot } from '../models/timeslot.model';
+import { CreateTimeSlotRequest, TimeSlot } from '../models/timeslot.model';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
@@ -15,6 +15,16 @@ export class DoctorService {
 
   getDoctors(): Observable<Doctor[]> {
     return this.http.get<Doctor[]>(`${this.API_URL}/doctors`);
+  }
+
+  /** Alta de un médico (solo Admin). */
+  createDoctor(doctor: CreateDoctorRequest): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.API_URL}/doctors`, { ...doctor, isActive: true });
+  }
+
+  /** Crea una franja horaria libre para un médico (solo Admin). */
+  createTimeSlot(slot: CreateTimeSlotRequest): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.API_URL}/timeslots`, slot);
   }
 
   getDoctorById(doctorId: number): Observable<Doctor> {

@@ -8,3 +8,10 @@ export interface TimeSlot {
   endTime: string;   // ISO 8601 format
   isAvailable: boolean;
 }
+
+export interface CreateTimeSlotRequest {
+  doctorId: number;
+  date: string;      // "YYYY-MM-DD"
+  startTime: string; // "HH:mm"
+  endTime: string;   // "HH:mm"
+}

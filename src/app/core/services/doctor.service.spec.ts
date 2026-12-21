@@ -80,4 +80,24 @@ describe('DoctorService', () => {
       req.flush([]);
     });
   });
+
+  it('should POST a new doctor as active', () => {
+    service.createDoctor({ name: 'Dr. Jane Smith', specialization: 'Cardiology', email: 'jane@yourmed.com' }).subscribe();
+
+    const req = httpMock.expectOne(`${api}/doctors`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ name: 'Dr. Jane Smith', specialization: 'Cardiology', email: 'jane@yourmed.com', isActive: true });
+    req.flush({ message: 'ok' });
+  });
+
+  it('should POST a time slot to the time slots endpoint', () => {
+    const slot = { doctorId: 3, date: '2026-12-22', startTime: '09:00', endTime: '09:30' };
+
+    service.createTimeSlot(slot).subscribe();
+
+    const req = httpMock.expectOne(`${api}/timeslots`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(slot);
+    req.flush({ message: 'ok' });
+  });
 });

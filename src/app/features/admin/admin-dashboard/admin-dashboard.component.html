@@ -1,1 +1,333 @@
-<p>admin-dashboard works!</p>
+<div class="min-h-screen bg-[#F4F7FA] py-8 md:py-12">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+    <!-- Encabezado -->
+    <div class="mb-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+      <div>
+        <span class="inline-block text-xs font-bold uppercase tracking-wider text-[#007A3D] mb-1">
+          Clinic Administration
+        </span>
+        <h1 class="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">Doctors & Schedules</h1>
+        <p class="text-sm md:text-base text-slate-600 mt-1">
+          Add specialists, open their agenda and check upcoming availability.
+        </p>
+      </div>
+      <button
+        type="button"
+        (click)="loadData()"
+        [disabled]="isLoading()"
+        class="self-start md:self-auto inline-flex items-center gap-2 px-5 py-2.5 border border-slate-300 rounded-full text-sm font-semibold text-slate-800 hover:border-[#00529B] hover:text-[#00529B] transition-colors disabled:opacity-50">
+        <svg class="w-4 h-4" [class.animate-spin]="isLoading()" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+        Refresh
+      </button>
+    </div>
+
+    @if (loadError()) {
+      <div role="alert" class="mb-6 bg-rose-50 border-l-4 border-rose-600 p-4 rounded-r-2xl text-sm text-rose-800 shadow-sm flex items-center justify-between">
+        <span class="font-medium">{{ loadError() }}</span>
+        <button type="button" (click)="loadData()" class="font-bold underline ml-2 hover:text-rose-950">Retry</button>
+      </div>
+    }
+
+    <!-- 1. Resumen -->
+    <section aria-label="Summary" class="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5 mb-8">
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Active doctors</p>
+        <p class="mt-2 text-3xl font-bold text-slate-900">{{ isLoading() ? '—' : doctors().length }}</p>
+        <p class="mt-1 text-xs text-slate-500">{{ specialties().length }} specialties</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Free upcoming slots</p>
+        <p class="mt-2 text-3xl font-bold text-[#007A3D]">{{ isLoading() ? '—' : freeSlots().length }}</p>
+        <p class="mt-1 text-xs text-slate-500">Ready to be booked</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Without availability</p>
+        <p class="mt-2 text-3xl font-bold" [class.text-amber-600]="doctorsWithoutAvailability() > 0" [class.text-slate-900]="doctorsWithoutAvailability() === 0">
+          {{ isLoading() ? '—' : doctorsWithoutAvailability() }}
+        </p>
+        <p class="mt-1 text-xs text-slate-500">Doctors with no free slots</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Next free slot</p>
+        @if (!isLoading() && freeSlots().length > 0) {
+          <p class="mt-2 text-lg font-bold text-slate-900 leading-tight">
+            {{ freeSlots()[0].date | date:'EEE d MMM' }} · {{ freeSlots()[0].startTime }}
+          </p>
+          <p class="mt-1 text-xs text-slate-500 truncate">{{ freeSlots()[0].doctorName }}</p>
+        } @else {
+          <p class="mt-2 text-3xl font-bold text-slate-900">—</p>
+        }
+      </div>
+    </section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8 mb-8">
+
+      <!-- 2. Médicos -->
+      <section aria-labelledby="doctors-title" class="lg:col-span-2 bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="px-6 md:px-7 pt-6 pb-4 border-b border-slate-100">
+          <h2 id="doctors-title" class="text-lg font-bold text-slate-900">Medical team</h2>
+          <p class="text-sm text-slate-600">Free slots and next availability for each active doctor.</p>
+        </div>
+
+        @if (isLoading()) {
+          <div class="flex flex-col items-center justify-center py-14">
+            <div class="animate-spin rounded-full h-10 w-10 border-b-2 border-[#00529B] mb-3"></div>
+            <p class="text-sm font-medium text-slate-600">Loading doctors...</p>
+          </div>
+        } @else if (doctors().length === 0) {
+          <p class="px-7 py-12 text-center text-sm text-slate-600">No active doctors yet. Add the first one with the form.</p>
+        } @else {
+          <ul class="divide-y divide-slate-100">
+            @for (doctor of doctors(); track doctor.id) {
+              <li class="px-6 md:px-7 py-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
+                <div class="w-10 h-10 shrink-0 rounded-full bg-[#00529B]/10 text-[#00529B] font-bold text-sm flex items-center justify-center" aria-hidden="true">
+                  {{ doctor.name.replace('Dr. ', '').charAt(0) }}
+                </div>
+                <div class="flex-1 min-w-0">
+                  <p class="font-semibold text-slate-900 truncate">{{ doctor.name }}</p>
+                  <p class="text-sm text-[#00529B] font-medium truncate">{{ doctor.specialization }}</p>
+                  @if (doctor.email) {
+                    <p class="text-xs text-slate-500 truncate">{{ doctor.email }}</p>
+                  }
+                </div>
+                <div class="sm:text-right sm:w-44">
+                  @if (slotCountByDoctor().get(doctor.id); as count) {
+                    <span class="inline-block px-2.5 py-0.5 text-xs font-semibold bg-[#007A3D]/10 text-[#007A3D] rounded-full border border-[#007A3D]/20">
+                      {{ count }} free slot{{ count === 1 ? '' : 's' }}
+                    </span>
+                    @if (nextSlotByDoctor().get(doctor.id); as next) {
+                      <p class="mt-1 text-xs text-slate-500">Next: {{ next.date | date:'EEE d MMM' }} · {{ next.startTime }}</p>
+                    }
+                  } @else {
+                    <span class="inline-block px-2.5 py-0.5 text-xs font-semibold bg-amber-50 text-amber-700 rounded-full border border-amber-200">
+                      No availability
+                    </span>
+                  }
+                </div>
+                <button
+                  type="button"
+                  (click)="planScheduleFor(doctor)"
+                  class="self-start sm:self-center px-4 py-2 rounded-full border border-slate-300 text-xs font-semibold text-[#00529B] hover:bg-[#00529B] hover:text-white hover:border-[#00529B] transition-colors">
+                  Plan schedule
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <!-- 3. Alta de médico -->
+      <section aria-labelledby="add-doctor-title" class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 md:p-7 self-start">
+        <h2 id="add-doctor-title" class="text-lg font-bold text-slate-900">Add a doctor</h2>
+        <p class="text-sm text-slate-600 mb-5">New doctors appear for patients once they have free slots.</p>
+
+        @if (doctorNotice(); as notice) {
+          <div [attr.role]="notice.type === 'error' ? 'alert' : 'status'"
+               class="mb-4 rounded-xl px-4 py-3 text-sm border"
+               [class]="notice.type === 'error' ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'">
+            {{ notice.text }}
+          </div>
+        }
+
+        <form [formGroup]="doctorForm" (ngSubmit)="createDoctor()" novalidate class="space-y-4">
+          <div>
+            <label for="doctor-name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Full name</label>
+            <input id="doctor-name" type="text" formControlName="name" placeholder="Dr. Jane Smith" autocomplete="off"
+              class="w-full px-4 py-2.5 border rounded-xl bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00529B]/20 focus:border-[#00529B] transition"
+              [class.border-rose-400]="isInvalid('name')" [class.border-slate-300]="!isInvalid('name')" />
+            @if (isInvalid('name')) { <p class="mt-1 text-xs text-rose-600">Name is required.</p> }
+          </div>
+
+          <div>
+            <label for="doctor-specialization" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Specialization</label>
+            <input id="doctor-specialization" type="text" formControlName="specialization" list="specialty-list" placeholder="Cardiology" autocomplete="off"
+              class="w-full px-4 py-2.5 border rounded-xl bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00529B]/20 focus:border-[#00529B] transition"
+              [class.border-rose-400]="isInvalid('specialization')" [class.border-slate-300]="!isInvalid('specialization')" />
+            <datalist id="specialty-list">
+              @for (specialty of specialties(); track specialty) { <option [value]="specialty"></option> }
+            </datalist>
+            @if (isInvalid('specialization')) { <p class="mt-1 text-xs text-rose-600">Specialization is required.</p> }
+          </div>
+
+          <div>
+            <label for="doctor-email" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Email</label>
+            <input id="doctor-email" type="email" formControlName="email" placeholder="jane.smith@yourmed.com" autocomplete="off"
+              class="w-full px-4 py-2.5 border rounded-xl bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00529B]/20 focus:border-[#00529B] transition"
+              [class.border-rose-400]="isInvalid('email')" [class.border-slate-300]="!isInvalid('email')" />
+            @if (isInvalid('email')) { <p class="mt-1 text-xs text-rose-600">Enter a valid email address.</p> }
+          </div>
+
+          <button type="submit" [disabled]="isSavingDoctor()"
+            class="w-full py-2.5 px-6 bg-[#00529B] hover:bg-[#003E75] text-white rounded-full font-semibold text-sm shadow-sm transition-colors disabled:opacity-50">
+            {{ isSavingDoctor() ? 'Saving...' : 'Add doctor' }}
+          </button>
+        </form>
+      </section>
+    </div>
+
+    <!-- 4. Generador de horarios -->
+    <section id="schedule-generator" aria-labelledby="schedule-title" class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 md:p-7 mb-8 scroll-mt-28">
+      <h2 id="schedule-title" class="text-lg font-bold text-slate-900">Generate a schedule</h2>
+      <p class="text-sm text-slate-600 mb-6">
+        Create free slots for a doctor across a date range. Slots that already exist are skipped. Up to {{ maxSlotsPerBatch }} slots per run.
+      </p>
+
+      <form [formGroup]="scheduleForm" (ngSubmit)="generateSchedule()" novalidate>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div class="lg:col-span-2">
+            <label for="schedule-doctor" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Doctor</label>
+            <select id="schedule-doctor" formControlName="doctorId"
+              class="w-full px-4 py-2.5 border border-slate-300 rounded-xl bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00529B]/20 focus:border-[#00529B] transition">
+              <option [ngValue]="0" disabled>Select a doctor</option>
+              @for (doctor of doctors(); track doctor.id) {
+                <option [ngValue]="doctor.id">{{ doctor.name }} — {{ doctor.specialization }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label for="schedule-from" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">From</label>
+            <input id="schedule-from" type="date" formControlName="fromDate"
+              class="w-full px-4 py-2.5 border border-slate-300 rounded-xl bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00529B]/20 focus:border-[#00529B] transition" />
+          </div>
+          <div>
+            <label for="schedule-to" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">To</label>
+            <input id="schedule-to" type="date" formControlName="toDate"
+              class="w-full px-4 py-2.5 border border-slate-300 rounded-xl bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00529B]/20 focus:border-[#00529B] transition" />
+          </div>
+
+          <fieldset class="lg:col-span-2">
+            <legend class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Working days</legend>
+            <div class="flex flex-wrap gap-2">
+              @for (day of weekdayOptions; track day.value) {
+                <button type="button" (click)="toggleWeekday(day.value)"
+                  [attr.aria-pressed]="isWeekdaySelected(day.value)"
+                  class="min-w-12 h-10 px-3 rounded-full text-sm font-semibold border transition-colors"
+                  [class]="isWeekdaySelected(day.value) ? 'bg-[#00529B] border-[#00529B] text-white' : 'bg-white border-slate-300 text-slate-700 hover:border-[#00529B]'">
+                  {{ day.label }}
+                </button>
+              }
+            </div>
+          </fieldset>
+          <div>
+            <label for="schedule-start" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Start time</label>
+            <input id="schedule-start" type="time" formControlName="startTime" step="300"
+              class="w-full px-4 py-2.5 border border-slate-300 rounded-xl bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00529B]/20 focus:border-[#00529B] transition" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="schedule-end" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">End time</label>
+              <input id="schedule-end" type="time" formControlName="endTime" step="300"
+                class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00529B]/20 focus:border-[#00529B] transition" />
+            </div>
+            <div>
+              <label for="schedule-duration" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Slot</label>
+              <select id="schedule-duration" formControlName="durationMinutes"
+                class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00529B]/20 focus:border-[#00529B] transition">
+                @for (minutes of durationOptions; track minutes) {
+                  <option [ngValue]="minutes">{{ minutes }} min</option>
+                }
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Vista previa y envío -->
+        <div class="mt-6 pt-5 border-t border-slate-100 flex flex-col md:flex-row md:items-center gap-4">
+          <div class="flex-1 text-sm" aria-live="polite">
+            @if (schedulePlan().error; as planError) {
+              <p class="text-amber-700 font-medium">{{ planError }}</p>
+            } @else {
+              <p class="text-slate-700">
+                <span class="font-bold text-slate-900">{{ schedulePlan().slots.length }} slots</span>
+                will be created, from
+                <span class="font-semibold">{{ schedulePlan().slots[0].date | date:'EEE d MMM' }}</span>
+                to
+                <span class="font-semibold">{{ schedulePlan().slots[schedulePlan().slots.length - 1].date | date:'EEE d MMM' }}</span>.
+              </p>
+            }
+          </div>
+          <button type="submit" [disabled]="!!schedulePlan().error || progress()?.running"
+            class="px-7 py-2.5 bg-[#007A3D] hover:bg-[#006130] text-white rounded-full font-semibold text-sm shadow-sm transition-colors disabled:opacity-50">
+            {{ progress()?.running ? 'Generating...' : 'Generate slots' }}
+          </button>
+        </div>
+
+        @if (progress(); as p) {
+          @if (p.running) {
+            <div class="mt-5" role="status">
+              <div class="flex justify-between text-xs font-semibold text-slate-600 mb-1.5">
+                <span>Creating slots…</span>
+                <span>{{ p.created + p.skipped + p.failed }} / {{ p.total }}</span>
+              </div>
+              <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-[#007A3D] transition-all" [style.width.%]="progressPercent(p)"></div>
+              </div>
+            </div>
+          }
+        }
+
+        @if (scheduleNotice(); as notice) {
+          <div [attr.role]="notice.type === 'error' ? 'alert' : 'status'"
+               class="mt-5 rounded-xl px-4 py-3 text-sm border"
+               [class]="notice.type === 'error' ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'">
+            {{ notice.text }}
+          </div>
+        }
+      </form>
+    </section>
+
+    <!-- 5. Calendario de disponibilidad -->
+    <section aria-labelledby="availability-title" class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 md:p-7">
+      <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-5">
+        <div>
+          <h2 id="availability-title" class="text-lg font-bold text-slate-900">Upcoming availability</h2>
+          <p class="text-sm text-slate-600">Free slots for the next days with availability.</p>
+        </div>
+        <div class="md:w-72">
+          <label for="availability-doctor" class="sr-only">Filter by doctor</label>
+          <select id="availability-doctor"
+            [value]="availabilityDoctorId() ?? ''"
+            (change)="availabilityDoctorId.set($any($event.target).value ? +$any($event.target).value : null)"
+            class="w-full px-4 py-2.5 border border-slate-300 rounded-xl bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00529B]/20 focus:border-[#00529B] transition">
+            <option value="">All doctors</option>
+            @for (doctor of doctors(); track doctor.id) {
+              <option [value]="doctor.id">{{ doctor.name }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      @if (isLoading()) {
+        <p class="py-10 text-center text-sm text-slate-500">Loading availability...</p>
+      } @else if (availabilityByDate().length === 0) {
+        <p class="py-10 text-center text-sm text-slate-600">No free slots. Use the schedule generator to open new availability.</p>
+      } @else {
+        <div class="space-y-5">
+          @for (day of availabilityByDate(); track day.date) {
+            <div class="flex flex-col md:flex-row gap-2 md:gap-5">
+              <div class="md:w-36 shrink-0">
+                <p class="text-sm font-bold text-slate-900">{{ day.date | date:'EEEE' }}</p>
+                <p class="text-xs text-slate-500">{{ day.date | date:'d MMMM y' }} · {{ day.slots.length }} free</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                @for (slot of day.slots; track slot.id) {
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F4F7FA] border border-slate-200 text-xs text-slate-700"
+                        [attr.title]="slot.doctorName + ' · ' + slot.specialization">
+                    <span class="font-bold text-slate-900">{{ slot.startTime }}</span>
+                    @if (!availabilityDoctorId()) {
+                      <span class="text-slate-500">{{ slot.doctorName }}</span>
+                    }
+                  </span>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+  </div>
+</div>
