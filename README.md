@@ -22,6 +22,13 @@ It is the frontend of **YourMed** and talks to a **.NET 8 Web API** hosted on **
 - **Authentication with one-click demo access:** login and registration with Angular Reactive Forms and real-time validation, plus a **Demo Patient Access** button that signs in with the seeded demo patient.
 - **Signal-based session state:** `AuthService` exposes the session through Signals (`currentUser`, `isAuthenticated`, `userRole`), persisted in `localStorage`.
 - **JWT interceptor and route protection:** a functional HTTP interceptor adds `Authorization: Bearer <token>` to every request, and the `authGuard` / `roleGuard` functional guards protect routes by role.
+- **Session expiry handling:** the app reads the `exp` claim of the stored token. An expired session is not restored on reload, the guard blocks protected routes, and any `401` from the API signs the user out. In every case the user lands on the sign-in page with a "Your session has expired" notice, instead of a page that looks signed in but fails.
+- **Admin dashboard:** a clinic administrator can run the agenda from `/admin`:
+  - summary cards: active doctors, free upcoming slots, doctors without availability and the next free slot;
+  - the medical team with each doctor's free slots and next availability, flagging those with none;
+  - a form to add doctors, suggesting the existing specialties;
+  - a **schedule generator** that creates slots for a doctor over a date range, chosen weekdays, working hours and slot length (15–60 min). It previews how many slots it will create, sends at most 3 requests at a time with a progress bar, skips slots that already exist, and stops if the session expires (up to 300 slots per run);
+  - upcoming availability grouped by day, with a doctor filter.
 - **Doctor and slot search:** filter available time slots by doctor and date. The API only returns upcoming slots (past dates and elapsed hours are excluded).
 - **Simulated payment checkout:** booking modal with card form validation, simulated payment and a transaction ID on success.
 - **My Appointments:** list of the patient's appointments with status badges and cancellation through a confirmation modal; the UI updates immediately to `Cancelled` / `Refunded`.
@@ -29,8 +36,8 @@ It is the frontend of **YourMed** and talks to a **.NET 8 Web API** hosted on **
 - **Performance, SEO and agent discovery:** responsive and preloaded hero image, security headers, `robots.txt`, `llms.txt` and an [ARD](https://agenticresourcediscovery.org/spec/) manifest (see [Performance & SEO](#-performance--seo)).
 
 ### 🔮 Roadmap
-- **Admin workspace:** UI to manage doctors and generate time slots. The `/admin` route and its guard exist, and the API already exposes the admin endpoints, but the dashboard is still a placeholder.
-- **Session expiry handling:** sign the user out automatically when the API rejects an expired token (HTTP 401).
+- **Doctor workspace:** the API already has the `Doctor` role and a doctor portal (day agenda, upcoming appointments, mark as completed), but the frontend has no screen for it yet. Until then `roleGuard` sends doctors to `/admin`, whose admin-only requests fail for them.
+- **Doctor accounts from the admin dashboard:** a button to create a doctor's sign-in account (`POST /api/doctors/{id}/account`).
 - **Stripe sandbox integration:** replace the simulated payment with Stripe Checkout.
 - **Calendar and email notifications:** `.ics` invites and booking confirmation emails.
 - **Timezone normalization:** explicit IANA timezone handling between the browser and the UTC backend.
@@ -45,7 +52,7 @@ It is the frontend of **YourMed** and talks to a **.NET 8 Web API** hosted on **
 | `/auth` | `AuthFormComponent` (login, register, demo access) | Public |
 | `/patient` | `PatientDashboardComponent` (search and booking) | `Patient` |
 | `/my-appointments` | `MyAppointmentsComponent` | Any signed-in user |
-| `/admin` | `AdminDashboardComponent` (placeholder) | `Doctor` / `Admin` |
+| `/admin` | `AdminDashboardComponent` (doctors, schedule generator, availability) | `Doctor` / `Admin` (the dashboard's data is admin-only) |
 | `**` | Redirects to `/auth` | — |
 
 Users without a session are sent to `/auth`. Signed-in users who open a route for another role are redirected to their own area (`/patient` or `/admin`).
@@ -63,7 +70,7 @@ src/
 │   │
 │   ├── core/
 │   │   ├── guards/              # authGuard, roleGuard
-│   │   ├── interceptors/        # jwtInterceptor (Bearer token)
+│   │   ├── interceptors/        # jwtInterceptor (Bearer token, sign-out on 401)
 │   │   ├── models/              # Auth, Doctor, TimeSlot and Appointment interfaces
 │   │   └── services/            # AuthService, DoctorService, AppointmentService
 │   │
@@ -72,7 +79,9 @@ src/
 │       ├── auth/auth-form/      # Login, registration and Demo Patient Access
 │       ├── patient/patient-dashboard/  # Slot search, booking and simulated payment
 │       ├── my-appointments/     # Patient appointments and cancellation
-│       ├── admin/admin-dashboard/      # Admin area (placeholder)
+│       ├── admin/
+│       │   ├── admin-dashboard/        # Doctors, schedule generator and availability
+│       │   └── schedule-generator.ts   # Pure function that plans the slots of a schedule
 │       ├── navbar/              # Header navigation and logout
 │       └── footer/              # Site footer
 │
@@ -143,20 +152,22 @@ npx ng test --watch=false --browsers=ChromeHeadless --code-coverage
 
 The **Frontend Angular Tests** GitHub Actions workflow (`.github/workflows/angular-tests.yml`) runs the suite on every push and pull request to `main`.
 
-### What is covered (63 tests)
+### What is covered (111 tests)
 
 | Area | Spec file | What is verified |
 |---|---|---|
-| **Route guards** | `core/guards/auth.guard.spec.ts`, `role.guard.spec.ts` | Users without a session are sent to `/auth`; a Patient cannot open `/admin` (redirected to `/patient`); Doctor/Admin cannot open `/patient` (redirected to `/admin`); missing or unknown roles go to `/auth`. |
-| **JWT interceptor** | `core/interceptors/jwt.interceptor.spec.ts` | Adds `Authorization: Bearer <token>` only when a session exists, reads the token on every request (login/logout apply immediately) and keeps body, method and other headers intact. |
-| **AuthService** | `core/services/auth.service.spec.ts` | Login stores the session and exposes role signals; register does not create a session; logout clears storage and signals. |
-| **DoctorService / AppointmentService** | `core/services/*.service.spec.ts` | Correct URLs and HTTP methods for every call, including the endpoint switch in `getAvailableTimeSlots` (with or without doctor) and the optional `date` parameter. |
-| **Login & register form** | `features/auth/auth-form/auth-form.component.spec.ts` | Invalid forms send nothing; redirect by role after login; 400/401 show the server message and 500 a generic one; the Azure cold-start notice appears after exactly 3 s only while the request is pending; name is required in register mode; successful registration returns to login; Demo Patient Access. |
+| **Route guards** | `core/guards/auth.guard.spec.ts`, `role.guard.spec.ts` | Users without a session, or with an expired token, are sent to `/auth`; a Patient cannot open `/admin` (redirected to `/patient`); Doctor/Admin cannot open `/patient` (redirected to `/admin`); missing or unknown roles go to `/auth`. |
+| **JWT interceptor** | `core/interceptors/jwt.interceptor.spec.ts` | Adds `Authorization: Bearer <token>` only when a session exists, reads the token on every request (login/logout apply immediately) and keeps body, method and other headers intact. A `401` expires the session once and goes to `/auth`, but not when there was no session (wrong login), when the user has signed in again meanwhile, or on `403`/`500`. |
+| **AuthService** | `core/services/auth.service.spec.ts` | Login stores the session and exposes role signals; register does not create a session; logout clears storage and signals; tokens are expired from their `exp` claim; an expired stored session is not restored and raises the notice, which signing in again clears. |
+| **DoctorService / AppointmentService** | `core/services/*.service.spec.ts` | Correct URLs, HTTP methods and bodies for every call, including creating doctors and time slots, the endpoint switch in `getAvailableTimeSlots` (with or without doctor) and the optional `date` parameter. |
+| **Login & register form** | `features/auth/auth-form/auth-form.component.spec.ts` | Invalid forms send nothing; redirect by role after login; 400/401 show the server message and 500 a generic one; the Azure cold-start notice appears after exactly 3 s only while the request is pending; name is required in register mode; successful registration returns to login; Demo Patient Access; the session-expired notice. |
 | **My Appointments** | `features/my-appointments/my-appointments.component.spec.ts` | Loading and error states; cancellation updates status to `Cancelled` / `Refunded`; failed cancellations keep the appointment unchanged and show the server message; the modal cannot be closed while a cancellation is in flight; status badge colours. |
+| **Admin dashboard** | `features/admin/admin-dashboard/admin-dashboard.component.spec.ts` | Loads and sorts doctors and slots and computes the summary; error state; availability by day and doctor filter; adding a doctor (validation, reload, server errors); the schedule generator's preview, weekday toggles, 3 concurrent requests, created / already existing / failed counts, a run where everything already existed, stopping on `401` and ignoring double clicks. |
+| **Schedule generator** | `features/admin/schedule-generator.spec.ts` | Splits working hours into slots, uses only the chosen weekdays, skips slots that already started today, handles month changes, and validates doctor, dates, weekdays, hours, slot length and the 300-slot limit. |
 | **Navbar** | `features/navbar/navbar.component.spec.ts` | Session state, mobile menu toggle, and logout (clears the session, closes the menu and navigates to `/auth`). |
-| **App shell & pages** | `app.component.spec.ts`, landing, patient and admin specs | Components render with their providers (header and main landmarks). |
+| **App shell & pages** | `app.component.spec.ts`, landing and patient specs | Components render with their providers (header and main landmarks). |
 
-Current coverage: **~80% of lines** and **~68% of branches**. The patient booking and simulated payment flow is the main area still without real tests, since the payment is a simulation.
+Current coverage: **~87% of lines** and **~81% of branches**. The patient booking and simulated payment flow is the main area still without real tests, since the payment is a simulation.
 
 ---
 
