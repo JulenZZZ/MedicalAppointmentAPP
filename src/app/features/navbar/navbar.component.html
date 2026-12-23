@@ -102,9 +102,15 @@
           </a>
         </ng-container>
 
-        <ng-container *ngIf="isLoggedIn && (userRole === 'Admin' || userRole === 'Doctor')">
+        <ng-container *ngIf="isLoggedIn && userRole === 'Admin'">
           <a routerLink="/admin" routerLinkActive="text-[#00529B] font-semibold" class="hover:text-[#00529B] transition-colors">
             Admin Dashboard
+          </a>
+        </ng-container>
+
+        <ng-container *ngIf="isLoggedIn && userRole === 'Doctor'">
+          <a routerLink="/doctor" routerLinkActive="text-[#00529B] font-semibold" class="hover:text-[#00529B] transition-colors">
+            My Day
           </a>
         </ng-container>
       </div>
@@ -139,8 +145,12 @@
       <a routerLink="/my-appointments" (click)="isMobileMenuOpen = false" class="block text-[#00529B] font-semibold py-2">My Appointments</a>
     </ng-container>
 
-    <ng-container *ngIf="isLoggedIn && (userRole === 'Admin' || userRole === 'Doctor')">
+    <ng-container *ngIf="isLoggedIn && userRole === 'Admin'">
       <a routerLink="/admin" (click)="isMobileMenuOpen = false" class="block text-[#00529B] font-semibold py-2">Admin Dashboard</a>
+    </ng-container>
+
+    <ng-container *ngIf="isLoggedIn && userRole === 'Doctor'">
+      <a routerLink="/doctor" (click)="isMobileMenuOpen = false" class="block text-[#00529B] font-semibold py-2">My Day</a>
     </ng-container>
 
     <div class="pt-4 border-t border-slate-100 flex flex-col gap-2.5">

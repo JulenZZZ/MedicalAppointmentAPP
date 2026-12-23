@@ -1,0 +1,150 @@
+<div class="min-h-screen bg-[#F4F7FA] py-8 md:py-12">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+    <!-- Encabezado -->
+    <div class="mb-8">
+      <span class="inline-block text-xs font-bold uppercase tracking-wider text-[#007A3D] mb-1">
+        {{ profile()?.specialization ?? 'Doctor Portal' }}
+      </span>
+      <h1 class="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">My Day</h1>
+      <p class="text-sm md:text-base text-slate-600 mt-1">
+        {{ profile()?.name ? 'Welcome, ' + profile()?.name + '.' : 'Welcome.' }} Check your agenda and close the visits you have finished.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
+
+      <!-- 1. Agenda del día -->
+      <section aria-labelledby="agenda-title" class="lg:col-span-2 bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden self-start">
+        <div class="px-6 md:px-7 pt-6 pb-5 border-b border-slate-100">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+              <h2 id="agenda-title" class="text-lg font-bold text-slate-900">
+                {{ isToday() ? 'Today' : (selectedDate() | date:'EEEE') }}
+              </h2>
+              <p class="text-sm text-slate-600">{{ selectedDate() | date:'d MMMM y' }} · times in UTC</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" (click)="moveDay(-1)" aria-label="Previous day"
+                class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full border border-slate-300 text-slate-700 hover:border-[#00529B] hover:text-[#00529B] transition-colors">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+              </button>
+              <input type="date" aria-label="Agenda date" [value]="selectedDate()" (change)="selectDate($any($event.target).value)"
+                class="min-w-0 px-3 py-2 border border-slate-300 rounded-xl bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00529B]/20 focus:border-[#00529B] transition" />
+              <button type="button" (click)="moveDay(1)" aria-label="Next day"
+                class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full border border-slate-300 text-slate-700 hover:border-[#00529B] hover:text-[#00529B] transition-colors">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+              </button>
+              <button type="button" (click)="selectDate(today())" [disabled]="isToday()"
+                class="px-4 h-10 rounded-full border border-slate-300 text-sm font-semibold text-slate-800 hover:border-[#00529B] hover:text-[#00529B] transition-colors disabled:opacity-50">
+                Today
+              </button>
+            </div>
+          </div>
+
+          @if (!isLoadingAgenda() && agenda(); as day) {
+            <dl class="mt-5 grid grid-cols-3 gap-3 text-center">
+              <div class="rounded-2xl bg-[#F4F7FA] py-3">
+                <dt class="text-xs font-semibold text-slate-600">Booked</dt>
+                <dd class="text-2xl font-bold text-[#00529B]">{{ day.bookedSlots }}</dd>
+              </div>
+              <div class="rounded-2xl bg-[#F4F7FA] py-3">
+                <dt class="text-xs font-semibold text-slate-600">Completed</dt>
+                <dd class="text-2xl font-bold text-[#007A3D]">{{ day.completedAppointments }}</dd>
+              </div>
+              <div class="rounded-2xl bg-[#F4F7FA] py-3">
+                <dt class="text-xs font-semibold text-slate-600">Free</dt>
+                <dd class="text-2xl font-bold text-slate-900">{{ day.freeSlots }}</dd>
+              </div>
+            </dl>
+          }
+        </div>
+
+        @if (actionError()) {
+          <div role="alert" class="mx-6 md:mx-7 mt-5 rounded-xl px-4 py-3 text-sm border bg-rose-50 border-rose-200 text-rose-900">{{ actionError() }}</div>
+        }
+
+        @if (isLoadingAgenda()) {
+          <div role="status" class="flex flex-col items-center justify-center py-14">
+            <div class="animate-spin rounded-full h-10 w-10 border-b-2 border-[#00529B] mb-3"></div>
+            <p class="text-sm font-medium text-slate-600">Loading your agenda...</p>
+          </div>
+        } @else if (agendaError()) {
+          <div role="alert" class="px-7 py-12 text-center text-sm text-rose-800">
+            <p class="font-medium">{{ agendaError() }}</p>
+            <button type="button" (click)="loadAgenda()" class="mt-2 font-bold underline hover:text-rose-950">Retry</button>
+          </div>
+        } @else if (agenda()?.slots?.length === 0) {
+          <p class="px-7 py-12 text-center text-sm text-slate-600">You have no slots on this day.</p>
+        } @else {
+          <ul class="divide-y divide-slate-100">
+            @for (slot of agenda()?.slots; track slot.timeSlotId) {
+              <li class="px-6 md:px-7 py-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
+                <p class="sm:w-28 shrink-0 text-sm font-bold text-slate-900">{{ slot.startTime }} – {{ slot.endTime }}</p>
+
+                @if (slot.appointment; as appointment) {
+                  <div class="flex-1 min-w-0">
+                    <p class="font-semibold text-slate-900 truncate">{{ appointment.patientName }}</p>
+                    <p class="text-xs text-slate-500 truncate">{{ appointment.patientEmail }}</p>
+                  </div>
+                  @if (appointment.status === 'Completed') {
+                    <span class="self-start sm:self-center px-2.5 py-0.5 text-xs font-semibold bg-[#007A3D]/10 text-[#007A3D] rounded-full border border-[#007A3D]/20">Completed</span>
+                  } @else if (!canComplete(slot)) {
+                    <span class="self-start sm:self-center px-2.5 py-0.5 text-xs font-semibold bg-[#00529B]/10 text-[#00529B] rounded-full border border-[#00529B]/20">{{ appointment.status }}</span>
+                  } @else if (confirmingId() === appointment.id) {
+                    <div class="flex items-center gap-2">
+                      <button type="button" (click)="completeAppointment(appointment.id)" [disabled]="completingId() !== null"
+                        class="px-4 py-2 rounded-full bg-[#007A3D] hover:bg-[#006130] text-white text-xs font-semibold transition-colors disabled:opacity-50">
+                        {{ completingId() === appointment.id ? 'Saving...' : 'Confirm' }}
+                      </button>
+                      <button type="button" (click)="confirmingId.set(null)" [disabled]="completingId() !== null"
+                        class="px-4 py-2 rounded-full border border-slate-300 text-xs font-semibold text-slate-700 hover:border-slate-400 transition-colors disabled:opacity-50">
+                        Back
+                      </button>
+                    </div>
+                  } @else {
+                    <button type="button" (click)="confirmingId.set(appointment.id)" [disabled]="completingId() !== null"
+                      class="self-start sm:self-center px-4 py-2 rounded-full border border-[#007A3D] text-xs font-semibold text-[#007A3D] hover:bg-[#007A3D] hover:text-white transition-colors disabled:opacity-50">
+                      Mark as completed
+                    </button>
+                  }
+                } @else {
+                  <p class="flex-1 text-sm text-slate-500">{{ slot.state === 'Free' ? 'Free slot' : 'Closed' }}</p>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <!-- 2. Próximas citas -->
+      <section aria-labelledby="upcoming-title" class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 md:p-7 self-start">
+        <h2 id="upcoming-title" class="text-lg font-bold text-slate-900">Next 7 days</h2>
+        <p class="text-sm text-slate-600 mb-5">Your scheduled appointments.</p>
+
+        @if (isLoadingUpcoming()) {
+          <p role="status" class="py-6 text-center text-sm text-slate-500">Loading appointments...</p>
+        } @else if (upcomingError()) {
+          <div role="alert" class="py-6 text-center text-sm text-rose-800">
+            <p class="font-medium">{{ upcomingError() }}</p>
+            <button type="button" (click)="loadUpcoming()" class="mt-2 font-bold underline hover:text-rose-950">Retry</button>
+          </div>
+        } @else {
+          <ul class="space-y-3">
+            @for (appointment of upcoming(); track appointment.id) {
+              <li>
+                <button type="button" (click)="selectDate(appointment.date)"
+                  class="w-full text-left rounded-2xl border border-slate-200 px-4 py-3 hover:border-[#00529B] transition-colors">
+                  <span class="block text-xs font-bold text-[#00529B]">{{ appointment.date | date:'EEE d MMM' }} · {{ appointment.startTime }}</span>
+                  <span class="block mt-0.5 text-sm font-semibold text-slate-900 truncate">{{ appointment.patientName }}</span>
+                </button>
+              </li>
+            } @empty {
+              <li class="py-6 text-center text-sm text-slate-600">No scheduled appointments.</li>
+            }
+          </ul>
+        }
+      </section>
+    </div>
+  </div>
+</div>

@@ -3,6 +3,7 @@ import { Component, inject, OnDestroy, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { homeRouteFor } from '../../../core/guards/role-home';
 
 @Component({
   selector: 'app-auth-form',
@@ -134,14 +135,7 @@ export class AuthFormComponent implements OnDestroy {
   private handleLoginSuccess(): void {
     this.clearWakeUpTimer();
     this.isLoading.set(false);
-    const role = this.authService.userRole();
-    if (role === 'Patient') {
-      this.router.navigate(['/patient']);
-    } else if (role === 'Admin' || role === 'Doctor') {
-      this.router.navigate(['/admin']);
-    } else {
-      this.router.navigate(['/auth']);
-    }
+    this.router.navigate([homeRouteFor(this.authService.userRole())]);
   }
 
   private handleError(err: any): void {

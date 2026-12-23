@@ -20,9 +20,15 @@ export const routes: Routes = [
     loadComponent: () => import('./features/patient/patient-dashboard/patient-dashboard.component')
       .then(m => m.PatientDashboardComponent)
   },
+  {
+    path: 'doctor',
+    canActivate: [authGuard, roleGuard(['Doctor'])],
+    loadComponent: () => import('./features/doctor/doctor-dashboard/doctor-dashboard.component')
+      .then(m => m.DoctorDashboardComponent)
+  },
   { 
     path: 'admin', 
-    canActivate: [authGuard, roleGuard(['Doctor', 'Admin'])],
+    canActivate: [authGuard, roleGuard(['Admin'])],
     loadComponent: () => import('./features/admin/admin-dashboard/admin-dashboard.component')
       .then(m => m.AdminDashboardComponent)
   },

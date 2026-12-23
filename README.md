@@ -32,11 +32,11 @@ It is the frontend of **YourMed** and talks to a **.NET 8 Web API** hosted on **
 - **Doctor and slot search:** filter available time slots by doctor and date. The API only returns upcoming slots (past dates and elapsed hours are excluded).
 - **Simulated payment checkout:** booking modal with card form validation, simulated payment and a transaction ID on success.
 - **My Appointments:** list of the patient's appointments with status badges and cancellation through a confirmation modal; the UI updates immediately to `Cancelled` / `Refunded`.
+- **Doctor workspace ("My Day"):** doctors see their agenda for any day (booked, free and closed slots with the patient of each booking) and their next 7 days, and can mark a visit as completed once it has started, after confirming. Times are shown in UTC, as the API stores them.
 - **Azure cold-start mitigation:** the landing page wakes the API with a silent `GET /` on the visitor's first interaction (or after 15 s), so it never delays page load; the sign-in form shows a notice if a request takes longer than 3 seconds.
 - **Performance, SEO and agent discovery:** responsive and preloaded hero image, security headers, `robots.txt`, `llms.txt` and an [ARD](https://agenticresourcediscovery.org/spec/) manifest (see [Performance & SEO](#-performance--seo)).
 
 ### 🔮 Roadmap
-- **Doctor workspace:** the API already has the `Doctor` role and a doctor portal (day agenda, upcoming appointments, mark as completed), but the frontend has no screen for it yet. Until then `roleGuard` sends doctors to `/admin`, whose admin-only requests fail for them.
 - **Doctor accounts from the admin dashboard:** a button to create a doctor's sign-in account (`POST /api/doctors/{id}/account`).
 - **Stripe sandbox integration:** replace the simulated payment with Stripe Checkout.
 - **Calendar and email notifications:** `.ics` invites and booking confirmation emails.
@@ -52,10 +52,11 @@ It is the frontend of **YourMed** and talks to a **.NET 8 Web API** hosted on **
 | `/auth` | `AuthFormComponent` (login, register, demo access) | Public |
 | `/patient` | `PatientDashboardComponent` (search and booking) | `Patient` |
 | `/my-appointments` | `MyAppointmentsComponent` | Any signed-in user |
-| `/admin` | `AdminDashboardComponent` (doctors, schedule generator, availability) | `Doctor` / `Admin` (the dashboard's data is admin-only) |
+| `/doctor` | `DoctorDashboardComponent` (day agenda and upcoming appointments) | `Doctor` |
+| `/admin` | `AdminDashboardComponent` (doctors, schedule generator, availability) | `Admin` |
 | `**` | Redirects to `/auth` | — |
 
-Users without a session are sent to `/auth`. Signed-in users who open a route for another role are redirected to their own area (`/patient` or `/admin`).
+Users without a session are sent to `/auth`. Signed-in users who open a route for another role are redirected to their own area (`/patient`, `/doctor` or `/admin`).
 
 ---
 
@@ -69,16 +70,17 @@ src/
 │   ├── app.routes.ts            # Routes and guards
 │   │
 │   ├── core/
-│   │   ├── guards/              # authGuard, roleGuard
+│   │   ├── guards/              # authGuard, roleGuard and the home route of each role
 │   │   ├── interceptors/        # jwtInterceptor (Bearer token, sign-out on 401)
-│   │   ├── models/              # Auth, Doctor, TimeSlot and Appointment interfaces
-│   │   └── services/            # AuthService, DoctorService, AppointmentService
+│   │   ├── models/              # Auth, Doctor, DoctorPortal, TimeSlot and Appointment interfaces
+│   │   └── services/            # AuthService, DoctorService, DoctorPortalService, AppointmentService
 │   │
 │   └── features/
 │       ├── landing/             # Home page: hero carousel, specialties, health guides
 │       ├── auth/auth-form/      # Login, registration and Demo Patient Access
 │       ├── patient/patient-dashboard/  # Slot search, booking and simulated payment
 │       ├── my-appointments/     # Patient appointments and cancellation
+│       ├── doctor/doctor-dashboard/    # Doctor's day agenda and upcoming appointments
 │       ├── admin/
 │       │   ├── admin-dashboard/        # Doctors, schedule generator and availability
 │       │   └── schedule-generator.ts   # Pure function that plans the slots of a schedule
@@ -152,22 +154,23 @@ npx ng test --watch=false --browsers=ChromeHeadless --code-coverage
 
 The **Frontend Angular Tests** GitHub Actions workflow (`.github/workflows/angular-tests.yml`) runs the suite on every push and pull request to `main`.
 
-### What is covered (111 tests)
+### What is covered (128 tests)
 
 | Area | Spec file | What is verified |
 |---|---|---|
-| **Route guards** | `core/guards/auth.guard.spec.ts`, `role.guard.spec.ts` | Users without a session, or with an expired token, are sent to `/auth`; a Patient cannot open `/admin` (redirected to `/patient`); Doctor/Admin cannot open `/patient` (redirected to `/admin`); missing or unknown roles go to `/auth`. |
+| **Route guards** | `core/guards/auth.guard.spec.ts`, `role.guard.spec.ts` | Users without a session, or with an expired token, are sent to `/auth`; each role that opens another role's route is redirected to its own area (`/patient`, `/doctor` or `/admin`), also checked against the real routes in `app.routes.spec.ts`; missing or unknown roles go to `/auth`. |
 | **JWT interceptor** | `core/interceptors/jwt.interceptor.spec.ts` | Adds `Authorization: Bearer <token>` only when a session exists, reads the token on every request (login/logout apply immediately) and keeps body, method and other headers intact. A `401` expires the session once and goes to `/auth`, but not when there was no session (wrong login), when the user has signed in again meanwhile, or on `403`/`500`. |
 | **AuthService** | `core/services/auth.service.spec.ts` | Login stores the session and exposes role signals; register does not create a session; logout clears storage and signals; tokens are expired from their `exp` claim; an expired stored session is not restored and raises the notice, which signing in again clears. |
 | **DoctorService / AppointmentService** | `core/services/*.service.spec.ts` | Correct URLs, HTTP methods and bodies for every call, including creating doctors and time slots, the endpoint switch in `getAvailableTimeSlots` (with or without doctor) and the optional `date` parameter. |
 | **Login & register form** | `features/auth/auth-form/auth-form.component.spec.ts` | Invalid forms send nothing; redirect by role after login; 400/401 show the server message and 500 a generic one; the Azure cold-start notice appears after exactly 3 s only while the request is pending; name is required in register mode; successful registration returns to login; Demo Patient Access; the session-expired notice. |
 | **My Appointments** | `features/my-appointments/my-appointments.component.spec.ts` | Loading and error states; cancellation updates status to `Cancelled` / `Refunded`; failed cancellations keep the appointment unchanged and show the server message; the modal cannot be closed while a cancellation is in flight; status badge colours. |
 | **Admin dashboard** | `features/admin/admin-dashboard/admin-dashboard.component.spec.ts` | Loads and sorts doctors and slots and computes the summary; error state; availability by day and doctor filter; adding a doctor (validation, reload, server errors); the schedule generator's preview, weekday toggles, 3 concurrent requests, created / already existing / failed counts, a run where everything already existed, stopping on `401` and ignoring double clicks. |
+| **Doctor workspace** | `features/doctor/doctor-dashboard/doctor-dashboard.component.spec.ts`, `core/services/doctor-portal.service.spec.ts` | Agenda with patients, free and closed slots; only started appointments can be completed, after confirming; the agenda, totals and upcoming list update; failures keep the appointment unchanged; changing day quickly ignores the old answer; errors and Retry per section. |
 | **Schedule generator** | `features/admin/schedule-generator.spec.ts` | Splits working hours into slots, uses only the chosen weekdays, skips slots that already started today, handles month changes, and validates doctor, dates, weekdays, hours, slot length and the 300-slot limit. |
-| **Navbar** | `features/navbar/navbar.component.spec.ts` | Session state, mobile menu toggle, and logout (clears the session, closes the menu and navigates to `/auth`). |
+| **Navbar** | `features/navbar/navbar.component.spec.ts` | Session state, links for each role, mobile menu toggle, and logout (clears the session, closes the menu and navigates to `/auth`). |
 | **App shell & pages** | `app.component.spec.ts`, landing and patient specs | Components render with their providers (header and main landmarks). |
 
-Current coverage: **~87% of lines** and **~81% of branches**. The patient booking and simulated payment flow is the main area still without real tests, since the payment is a simulation.
+Current coverage: **~89% of lines** and **~81% of branches**. The patient booking and simulated payment flow is the main area still without real tests, since the payment is a simulation.
 
 ---
 
@@ -183,7 +186,7 @@ Latest [PageSpeed Insights](https://pagespeed.web.dev/) results for the landing 
 What makes it fast:
 - **LCP image discoverable from the HTML:** the hero image is preloaded in `index.html` with `fetchpriority="high"` and a responsive `imagesrcset`, and the connection to the image CDN is opened early with `preconnect`.
 - **Responsive images:** every Unsplash image is served with `srcset` / `sizes` (640–1400 px for the hero, 400–600 px for cards), and below-the-fold images use `loading="lazy"` and `decoding="async"`.
-- **Shorter critical path:** the landing page is loaded eagerly, while the patient and admin dashboards are lazy-loaded.
+- **Shorter critical path:** the landing page is loaded eagerly, while the patient, doctor and admin dashboards are lazy-loaded.
 - **No work competing with the first paint:** the Azure wake-up request waits for the first user interaction and uses `fetch` with `mode: 'no-cors'`, so it never logs CORS or timeout errors.
 
 Security and discovery (configured in `vercel.json` and `public/`):

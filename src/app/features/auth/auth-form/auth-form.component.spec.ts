@@ -68,7 +68,7 @@ describe('AuthFormComponent', () => {
   describe('redirect after login by role', () => {
     const cases: [string, string][] = [
       ['Patient', '/patient'],
-      ['Doctor', '/admin'],
+      ['Doctor', '/doctor'],
       ['Admin', '/admin'],
       ['Unknown', '/auth']
     ];

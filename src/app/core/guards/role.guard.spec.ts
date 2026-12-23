@@ -30,7 +30,7 @@ describe('roleGuard', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
-  it('should allow Doctor and Admin into admin routes', () => {
+  it('should allow every role listed in the route', () => {
     for (const role of ['Doctor', 'Admin']) {
       userRole.set(role);
       expect(runGuard(['Doctor', 'Admin'])).withContext(role).toBeTrue();
@@ -41,16 +41,21 @@ describe('roleGuard', () => {
   it('should block a Patient from admin routes and send them to /patient', () => {
     userRole.set('Patient');
 
-    expect(runGuard(['Doctor', 'Admin'])).toBeFalse();
+    expect(runGuard(['Admin'])).toBeFalse();
     expect(router.navigate).toHaveBeenCalledOnceWith(['/patient']);
   });
 
-  it('should block Doctor and Admin from patient routes and send them to /admin', () => {
-    for (const role of ['Doctor', 'Admin']) {
+  it('should send Doctor and Admin to their own area when a route is not theirs', () => {
+    for (const [role, allowed, home] of [
+      ['Doctor', 'Patient', '/doctor'],
+      ['Doctor', 'Admin', '/doctor'],
+      ['Admin', 'Patient', '/admin'],
+      ['Admin', 'Doctor', '/admin']
+    ]) {
       router.navigate.calls.reset();
       userRole.set(role);
-      expect(runGuard(['Patient'])).withContext(role).toBeFalse();
-      expect(router.navigate).withContext(role).toHaveBeenCalledOnceWith(['/admin']);
+      expect(runGuard([allowed])).withContext(`${role} -> ${allowed}`).toBeFalse();
+      expect(router.navigate).withContext(`${role} -> ${allowed}`).toHaveBeenCalledOnceWith([home]);
     }
   });
 
