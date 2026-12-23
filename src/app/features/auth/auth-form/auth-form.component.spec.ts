@@ -55,6 +55,20 @@ describe('AuthFormComponent', () => {
     expect(component.onSubmit).toHaveBeenCalledTimes(1);
   });
 
+  it('should sign in with the demo doctor and open the doctor area', () => {
+    const navigate = TestBed.inject(Router).navigate;
+    const button = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+      .find(b => b.textContent?.trim() === 'Demo Doctor Access');
+
+    button!.click();
+    component.loginAsDemoPatient(); // con una petición en curso, el otro acceso no hace nada
+
+    const req = httpMock.expectOne(loginUrl);
+    expect(req.request.body).toEqual({ email: 'emily.carter@yourmed.com', password: 'Doctor123!' });
+    req.flush({ userId: 50, email: 'emily.carter@yourmed.com', role: 'Doctor', token: 'jwt' });
+    expect(navigate).toHaveBeenCalledOnceWith(['/doctor']);
+  });
+
   it('should not send any request when the form is invalid', () => {
     fillLogin('not-an-email', '123');
 

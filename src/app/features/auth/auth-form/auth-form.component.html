@@ -185,13 +185,22 @@
         <p class="text-center text-xs text-slate-400 mb-2.5">
           Recruiter or guest? Explore instantly without registering:
         </p>
-        <button
-          type="button"
-          (click)="loginAsDemoPatient()"
-          [disabled]="isLoading()"
-          class="w-full py-2.5 px-4 rounded-full border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-sm font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-          <span>Demo Patient Access</span>
-        </button>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            (click)="loginAsDemoPatient()"
+            [disabled]="isLoading()"
+            class="w-full py-2.5 px-4 rounded-full border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-sm font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+            <span>Demo Patient Access</span>
+          </button>
+          <button
+            type="button"
+            (click)="loginAsDemoDoctor()"
+            [disabled]="isLoading()"
+            class="w-full py-2.5 px-4 rounded-full border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-sm font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+            <span>Demo Doctor Access</span>
+          </button>
+        </div>
       </div>
       }
     </form>

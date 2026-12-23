@@ -10,7 +10,7 @@ A responsive web application for booking and managing medical appointments, buil
 It is the frontend of **YourMed** and talks to a **.NET 8 Web API** hosted on **Azure App Service** with an **Azure SQL** database ([MedicalAppointmentAPI](https://github.com/JulenZZZ/MedicalAppointmentAPI)).
 
 🔗 **Live demo:** [yourmed-phi.vercel.app](https://yourmed-phi.vercel.app)  
-⚡ **One-click guest access:** click **Demo Patient Access** on the sign-in page to explore the platform without registering.
+⚡ **One-click guest access:** click **Demo Patient Access** or **Demo Doctor Access** on the sign-in page to explore the platform without registering.
 
 > ⏳ The API runs on Azure's free tier, so the first request after a period of inactivity can take up to ~45 seconds while the server wakes up. The app shows a notice when this happens.
 
@@ -19,7 +19,7 @@ It is the frontend of **YourMed** and talks to a **.NET 8 Web API** hosted on **
 ## 🚀 Features
 
 ### ✅ Implemented
-- **Authentication with one-click demo access:** login and registration with Angular Reactive Forms and real-time validation, plus a **Demo Patient Access** button that signs in with the seeded demo patient.
+- **Authentication with one-click demo access:** login and registration with Angular Reactive Forms and real-time validation, plus **Demo Patient Access** and **Demo Doctor Access** buttons that sign in with the seeded demo accounts.
 - **Signal-based session state:** `AuthService` exposes the session through Signals (`currentUser`, `isAuthenticated`, `userRole`), persisted in `localStorage`.
 - **JWT interceptor and route protection:** a functional HTTP interceptor adds `Authorization: Bearer <token>` to every request, and the `authGuard` / `roleGuard` functional guards protect routes by role.
 - **Session expiry handling:** the app reads the `exp` claim of the stored token. An expired session is not restored on reload, the guard blocks protected routes, and any `401` from the API signs the user out. In every case the user lands on the sign-in page with a "Your session has expired" notice, instead of a page that looks signed in but fails.
@@ -77,7 +77,7 @@ src/
 │   │
 │   └── features/
 │       ├── landing/             # Home page: hero carousel, specialties, health guides
-│       ├── auth/auth-form/      # Login, registration and Demo Patient Access
+│       ├── auth/auth-form/      # Login, registration and demo access
 │       ├── patient/patient-dashboard/  # Slot search, booking and simulated payment
 │       ├── my-appointments/     # Patient appointments and cancellation
 │       ├── doctor/doctor-dashboard/    # Doctor's day agenda and upcoming appointments
@@ -154,7 +154,7 @@ npx ng test --watch=false --browsers=ChromeHeadless --code-coverage
 
 The **Frontend Angular Tests** GitHub Actions workflow (`.github/workflows/angular-tests.yml`) runs the suite on every push and pull request to `main`.
 
-### What is covered (128 tests)
+### What is covered (129 tests)
 
 | Area | Spec file | What is verified |
 |---|---|---|
@@ -162,7 +162,7 @@ The **Frontend Angular Tests** GitHub Actions workflow (`.github/workflows/angul
 | **JWT interceptor** | `core/interceptors/jwt.interceptor.spec.ts` | Adds `Authorization: Bearer <token>` only when a session exists, reads the token on every request (login/logout apply immediately) and keeps body, method and other headers intact. A `401` expires the session once and goes to `/auth`, but not when there was no session (wrong login), when the user has signed in again meanwhile, or on `403`/`500`. |
 | **AuthService** | `core/services/auth.service.spec.ts` | Login stores the session and exposes role signals; register does not create a session; logout clears storage and signals; tokens are expired from their `exp` claim; an expired stored session is not restored and raises the notice, which signing in again clears. |
 | **DoctorService / AppointmentService** | `core/services/*.service.spec.ts` | Correct URLs, HTTP methods and bodies for every call, including creating doctors and time slots, the endpoint switch in `getAvailableTimeSlots` (with or without doctor) and the optional `date` parameter. |
-| **Login & register form** | `features/auth/auth-form/auth-form.component.spec.ts` | Invalid forms send nothing; redirect by role after login; 400/401 show the server message and 500 a generic one; the Azure cold-start notice appears after exactly 3 s only while the request is pending; name is required in register mode; successful registration returns to login; Demo Patient Access; the session-expired notice. |
+| **Login & register form** | `features/auth/auth-form/auth-form.component.spec.ts` | Invalid forms send nothing; redirect by role after login; 400/401 show the server message and 500 a generic one; the Azure cold-start notice appears after exactly 3 s only while the request is pending; name is required in register mode; successful registration returns to login; demo patient and doctor access; the session-expired notice. |
 | **My Appointments** | `features/my-appointments/my-appointments.component.spec.ts` | Loading and error states; cancellation updates status to `Cancelled` / `Refunded`; failed cancellations keep the appointment unchanged and show the server message; the modal cannot be closed while a cancellation is in flight; status badge colours. |
 | **Admin dashboard** | `features/admin/admin-dashboard/admin-dashboard.component.spec.ts` | Loads and sorts doctors and slots and computes the summary; error state; availability by day and doctor filter; adding a doctor (validation, reload, server errors); the schedule generator's preview, weekday toggles, 3 concurrent requests, created / already existing / failed counts, a run where everything already existed, stopping on `401` and ignoring double clicks. |
 | **Doctor workspace** | `features/doctor/doctor-dashboard/doctor-dashboard.component.spec.ts`, `core/services/doctor-portal.service.spec.ts` | Agenda with patients, free and closed slots; only started appointments can be completed, after confirming; the agenda, totals and upcoming list update; failures keep the appointment unchanged; changing day quickly ignores the old answer; errors and Retry per section. |

@@ -105,6 +105,15 @@ export class AuthFormComponent implements OnDestroy {
   }
   
   loginAsDemoPatient(): void {
+    this.loginAsDemo('sarah.jenkins@example.com', 'Patient123!');
+  }
+
+  loginAsDemoDoctor(): void {
+    this.loginAsDemo('emily.carter@yourmed.com', 'Doctor123!');
+  }
+
+  /** Entra con una de las cuentas demo públicas que crea el seeder de la API. */
+  private loginAsDemo(email: string, password: string): void {
     if (this.isLoading()) return;
 
     // Si estaba en modo registro, vuelve a modo login
@@ -112,10 +121,7 @@ export class AuthFormComponent implements OnDestroy {
       this.toggleMode();
     }
 
-    this.authForm.patchValue({
-      email: 'sarah.jenkins@example.com',
-      password: 'Patient123!'
-    });
+    this.authForm.patchValue({ email, password });
 
     this.onSubmit();
   }
